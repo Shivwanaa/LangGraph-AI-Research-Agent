@@ -5,6 +5,7 @@ from tools.rag import rag_search,rag_search_filter
 from tools.web_search import web_search
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.agents import AgentAction, AgentFinish
+from langchain_core.runnables import RunnablePassthrough
 system_prompt = """
 If you have already used 3 tools in scratchpad, you MUST stop and call final_answer.
 
@@ -44,40 +45,20 @@ tools=[
 
 # define a function to transform intermediate_steps from list
 # of AgentAction to scratchpad string
-# def create_scratchpad(intermediate_steps: list[AgentAction]):
-#     research_steps = []
-#     for i, action in enumerate(intermediate_steps):
-#         if action.log != "TBD":
-#             # this was the ToolExecution
-#             research_steps.append(
-#                 f"Tool: {action.tool}, input: {action.tool_input}\n"
-#                 f"Output: {action.log}"
-#             )
-#     return "\n---\n".join(research_steps)
-
 def create_scratchpad(intermediate_steps: list[AgentAction]):
     research_steps = []
-
     for i, action in enumerate(intermediate_steps):
-
-        if i >= 1:
-            break   # 🚨 HARD STOP after 3 tool calls
-
-        research_steps.append(
-            f"Tool: {action.tool}, input: {action.tool_input}\n"
-            f"Output: {action.log}"
-        )
-
+        if action.log != "TBD":
+            # this was the ToolExecution
+            research_steps.append(
+                f"Tool: {action.tool}, input: {action.tool_input}\n"
+                f"Output: {action.log}"
+            )
     return "\n---\n".join(research_steps)
-
 oracle = (
-    {
-        "input": lambda x: x["input"],
-        "chat_history": lambda x: x["chat_history"],
-        "scratchpad": lambda x: create_scratchpad(
-            intermediate_steps=x["intermediate_steps"]
-        ),
-    }
+    RunnablePassthrough.assign(
+        scratchpad=lambda x: create_scratchpad(x["intermediate_steps"])
+    )
     | prompt
-    | llm.bind_tools(tools)
+    | llm.bind_tools(tools, tool_choice="any")
 )

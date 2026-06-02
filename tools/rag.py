@@ -39,7 +39,7 @@ def rag_search_filter(query: str, arxiv_id: str):
 
 @tool("rag_search")
 def rag_search(query: str):
-    """Finds specialist information on AI using a natural language query."""
+    """Searches the knowledge base for information relevant to the user's query."""
     xq = embeddings.embed_query(query)
 
     index = get_index()
